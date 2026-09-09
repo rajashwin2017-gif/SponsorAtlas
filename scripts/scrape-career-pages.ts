@@ -95,7 +95,7 @@ async function fetchJson<T>(url: string): Promise<T | null> {
       headers: { "User-Agent": UA, Accept: "application/json" },
     });
     if (!res.ok) return null;
-    return (await res.json()) as T;
+    try { return (await res.json()) as T; } catch { return null; }
   } catch {
     return null;
   }
@@ -114,7 +114,7 @@ async function fetchHtml(url: string): Promise<string | null> {
     if (!res.ok) return null;
     const ct = res.headers.get("content-type") ?? "";
     if (!ct.includes("html") && !ct.includes("text")) return null;
-    return await res.text();
+    try { return await res.text(); } catch { return null; }
   } catch {
     return null;
   }
@@ -452,10 +452,12 @@ const NON_UK_LOC = new RegExp(
 const BAD_TITLE = /^job title:|more details$|&#x?[0-9a-f]+;|click here|apply now|view job|read more/i;
 const HTML_ENTITY = /&[a-z]+;|&#x?[0-9a-f]+;/gi;
 
-function isUkOrUnknown(loc: string): boolean {
-  if (!loc) return true; // assume UK for unknown (all are UK sponsors)
+function isUkOrUnknown(loc: string, title = ""): boolean {
   if (NON_UK_LOC.test(loc)) return false;
-  return true; // don't require explicit UK mention — UK sponsors default to UK
+  // Also check title — some ATS pages embed the actual location in the job title
+  // while the location field falls back to the sponsor's UK town.
+  if (title && NON_UK_LOC.test(title)) return false;
+  return true;
 }
 
 function isBadTitle(title: string): boolean {
@@ -500,9 +502,12 @@ async function runPool<T>(
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 const OUT_PATH = path.join(process.cwd(), "prisma", "data", "scraped-jobs.json");
+// Tracks ALL checked company keys (including those with 0 jobs) so re-runs skip them.
+const CHECKED_PATH = path.join(process.cwd(), "prisma", "data", "scraped-checked-keys.json");
 
 // Collected results — written on success AND on unexpected crash.
 const collectedJobs: ScrapedJob[] = [];
+const checkedKeys = new Set<string>();
 
 function saveResults(label: string) {
   const byIndustry: Record<string, number> = {};
@@ -520,7 +525,9 @@ function saveResults(label: string) {
     jobs: collectedJobs,
   };
   fs.writeFileSync(OUT_PATH, JSON.stringify(out, null, 2));
+  fs.writeFileSync(CHECKED_PATH, JSON.stringify(Array.from(checkedKeys)));
   console.log(`Wrote ${collectedJobs.length} jobs → ${OUT_PATH}`);
+  console.log(`Wrote ${checkedKeys.size} checked keys → ${CHECKED_PATH}`);
 }
 
 // Save partial results on unexpected crash so work isn't lost.
@@ -540,38 +547,49 @@ async function main() {
   const sponsorIdx = loadSponsors();
   console.log(`  ${sponsorIdx.size} sponsors indexed`);
 
-  // Load any existing scraped jobs so a re-run merges rather than restarts.
-  const existingKeys = new Set<string>();
+  // Load existing jobs and all previously-checked keys (including zero-result companies).
   if (fs.existsSync(OUT_PATH)) {
     try {
       const existing = JSON.parse(fs.readFileSync(OUT_PATH, "utf8")) as ScrapedJobsFile;
       for (const j of existing.jobs) {
         collectedJobs.push(j);
-        existingKeys.add(j.companyKey);
+        checkedKeys.add(j.companyKey);
       }
       console.log(`  Resuming: ${collectedJobs.length} jobs already collected from previous run`);
     } catch { /* ignore corrupt file */ }
+  }
+  if (fs.existsSync(CHECKED_PATH)) {
+    try {
+      const keys: string[] = JSON.parse(fs.readFileSync(CHECKED_PATH, "utf8"));
+      for (const k of keys) checkedKeys.add(k);
+      console.log(`  Skip list: ${checkedKeys.size} companies already checked`);
+    } catch { /* ignore */ }
   }
 
   const urlEntries = getUrlEntries();
   console.log(`  ${urlEntries.length} URL-type career pages to scrape`);
 
   const tasks = urlEntries
-    .filter(({ key }) => !existingKeys.has(key)) // skip already-scraped
+    .filter(({ key }) => !checkedKeys.has(key)) // skip ALL already-checked companies
     .map(({ key, url }) => async (): Promise<ScrapedJob[]> => {
     const sponsor = resolveSponsor(key, sponsorIdx);
-    if (!sponsor) return [];
+    if (!sponsor) {
+      checkedKeys.add(key);
+      return [];
+    }
 
     let snippets: JobSnippet[] = [];
     try {
       snippets = await scrapeUrl(url);
     } catch {
+      checkedKeys.add(key);
       return [];
     }
 
+    checkedKeys.add(key);
     const now = new Date().toISOString();
     return snippets
-      .filter((s) => isUkOrUnknown(s.location) && !isBadTitle(decodeTitle(s.title)))
+      .filter((s) => isUkOrUnknown(s.location, s.title) && !isBadTitle(decodeTitle(s.title)))
       .slice(0, 20)
       .map((s, i): ScrapedJob => ({
         id: `scraped_${key.replace(/\s+/g, "_").toLowerCase()}_${i}`,
@@ -600,7 +618,7 @@ async function main() {
     return jobs;
   });
 
-  await runPool(wrappedTasks, 25, (done, total) => {
+  await runPool(wrappedTasks, 15, (done, total) => {
     const pct = ((done / total) * 100).toFixed(1);
     const elapsed = ((Date.now() - start) / 1000).toFixed(0);
     process.stdout.write(`\r  ${done}/${total} (${pct}%)  ${elapsed}s elapsed   `);
