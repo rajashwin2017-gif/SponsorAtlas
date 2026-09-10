@@ -38,18 +38,29 @@ export async function syncPlanToStripe(
     };
   }
 
+  // Resolve product — if the stored ID belongs to the wrong Stripe mode
+  // (e.g. live ID on a test key) create a fresh product instead.
   let productId = existing?.stripeProductId ?? null;
+  if (productId) {
+    const ok = await stripe.products.retrieve(productId).then(() => true).catch(() => false);
+    if (!ok) productId = null; // stale / wrong-mode ID — fall through to create
+  }
   if (!productId) {
     const product = await stripe.products.create({ name: input.name });
     productId = product.id;
   } else if (existing?.name !== input.name) {
-    await stripe.products.update(productId, { name: input.name });
+    await stripe.products.update(productId, { name: input.name }).catch(() => {});
   }
 
+  // Resolve monthly price — create new if stale, wrong-mode, or amount changed.
   let monthlyPriceId = existing?.stripeMonthlyPriceId ?? null;
-  if (!monthlyPriceId || existing?.monthlyPriceMinor !== input.monthlyPriceMinor) {
-    // Gracefully archive old price — ignore if it no longer exists in this Stripe account.
-    if (monthlyPriceId) await stripe.prices.update(monthlyPriceId, { active: false }).catch(() => {});
+  const monthlyOk = monthlyPriceId
+    ? await stripe.prices.retrieve(monthlyPriceId).then(() => true).catch(() => false)
+    : false;
+  if (!monthlyOk || existing?.monthlyPriceMinor !== input.monthlyPriceMinor) {
+    if (monthlyPriceId && monthlyOk) {
+      await stripe.prices.update(monthlyPriceId, { active: false }).catch(() => {});
+    }
     const price = await stripe.prices.create({
       product: productId,
       unit_amount: input.monthlyPriceMinor,
@@ -59,9 +70,15 @@ export async function syncPlanToStripe(
     monthlyPriceId = price.id;
   }
 
+  // Resolve yearly price — same logic.
   let yearlyPriceId = existing?.stripeYearlyPriceId ?? null;
-  if (!yearlyPriceId || existing?.yearlyPriceMinor !== input.yearlyPriceMinor) {
-    if (yearlyPriceId) await stripe.prices.update(yearlyPriceId, { active: false }).catch(() => {});
+  const yearlyOk = yearlyPriceId
+    ? await stripe.prices.retrieve(yearlyPriceId).then(() => true).catch(() => false)
+    : false;
+  if (!yearlyOk || existing?.yearlyPriceMinor !== input.yearlyPriceMinor) {
+    if (yearlyPriceId && yearlyOk) {
+      await stripe.prices.update(yearlyPriceId, { active: false }).catch(() => {});
+    }
     const price = await stripe.prices.create({
       product: productId,
       unit_amount: input.yearlyPriceMinor,
