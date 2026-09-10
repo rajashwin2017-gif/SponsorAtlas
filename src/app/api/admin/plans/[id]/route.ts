@@ -55,7 +55,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     await logAudit(admin.id, "plan.update", "Plan", plan.id, { name: plan.name });
 
     return NextResponse.json({ ...plan, stripeConfigured: Boolean(stripe) });
-  } catch (err) {
+  } catch (err: any) {
+    // Surface Stripe errors explicitly so the admin sees what went wrong.
+    if (err?.type?.startsWith("Stripe") || err?.raw) {
+      return NextResponse.json({ error: `Stripe error: ${err.message ?? err.raw?.message}` }, { status: 502 });
+    }
     return handleApiError(err);
   }
 }

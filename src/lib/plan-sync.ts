@@ -48,7 +48,8 @@ export async function syncPlanToStripe(
 
   let monthlyPriceId = existing?.stripeMonthlyPriceId ?? null;
   if (!monthlyPriceId || existing?.monthlyPriceMinor !== input.monthlyPriceMinor) {
-    if (monthlyPriceId) await stripe.prices.update(monthlyPriceId, { active: false });
+    // Gracefully archive old price — ignore if it no longer exists in this Stripe account.
+    if (monthlyPriceId) await stripe.prices.update(monthlyPriceId, { active: false }).catch(() => {});
     const price = await stripe.prices.create({
       product: productId,
       unit_amount: input.monthlyPriceMinor,
@@ -60,7 +61,7 @@ export async function syncPlanToStripe(
 
   let yearlyPriceId = existing?.stripeYearlyPriceId ?? null;
   if (!yearlyPriceId || existing?.yearlyPriceMinor !== input.yearlyPriceMinor) {
-    if (yearlyPriceId) await stripe.prices.update(yearlyPriceId, { active: false });
+    if (yearlyPriceId) await stripe.prices.update(yearlyPriceId, { active: false }).catch(() => {});
     const price = await stripe.prices.create({
       product: productId,
       unit_amount: input.yearlyPriceMinor,
