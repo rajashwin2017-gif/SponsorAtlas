@@ -76,8 +76,8 @@ const FALLBACK_PLANS: ApiPlan[] = [
     tagline: null,
     badge: null,
     highlighted: false,
-    monthlyPriceMinor: 1799,
-    yearlyPriceMinor: 8999,
+    monthlyPriceMinor: 649,
+    yearlyPriceMinor: 5900,
     features: STATIC_FEATURES.pro,
   },
   {
@@ -86,8 +86,8 @@ const FALLBACK_PLANS: ApiPlan[] = [
     tagline: null,
     badge: "Most Popular",
     highlighted: true,
-    monthlyPriceMinor: 1999,
-    yearlyPriceMinor: 9999,
+    monthlyPriceMinor: 949,
+    yearlyPriceMinor: 8900,
     features: STATIC_FEATURES.pro_plus,
   },
 ];
