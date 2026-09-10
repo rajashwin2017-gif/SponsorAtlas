@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Pencil, Archive, CheckCircle2, AlertTriangle, Lock, Check } from "lucide-react";
+import { Plus, Pencil, Archive, CheckCircle2, AlertTriangle, Lock, Check, Zap, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -208,21 +208,37 @@ export default function AdminPlansPage() {
                 min="0"
                 value={form.monthlyPrice}
                 onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
-                placeholder="19.99"
+                placeholder="6.49"
                 required
               />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium">Yearly price (£)</label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                value={form.yearlyPrice}
-                onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
-                placeholder="99.99"
-                required
-              />
+              <div className="space-y-1.5">
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.yearlyPrice}
+                  onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
+                  placeholder="59.00"
+                  required
+                />
+                {form.monthlyPrice && Number(form.monthlyPrice) > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="text-xs text-primary hover:underline"
+                      onClick={() => {
+                        const yearly20 = Math.round(Number(form.monthlyPrice) * 12 * 0.8 * 100) / 100;
+                        setForm({ ...form, yearlyPrice: yearly20.toFixed(2) });
+                      }}
+                    >
+                      Apply 20% discount → £{(Math.round(Number(form.monthlyPrice) * 12 * 0.8 * 100) / 100).toFixed(2)}/yr
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium">Tagline (optional)</label>
@@ -274,9 +290,14 @@ export default function AdminPlansPage() {
             Highlight this plan (shown as "Most Popular" style card)
           </label>
 
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+            <Zap className="size-3.5 shrink-0" />
+            Saving will automatically create / update prices in Stripe. No manual Stripe dashboard changes needed.
+          </div>
+
           <div className="flex gap-2">
             <Button type="submit" variant="gradient" disabled={saving}>
-              {saving ? "Saving…" : "Save plan"}
+              {saving ? "Saving & syncing to Stripe…" : "Save & sync to Stripe"}
             </Button>
             <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
               Cancel
@@ -307,7 +328,17 @@ export default function AdminPlansPage() {
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   £{(plan.monthlyPriceMinor / 100).toFixed(2)}/mo · £{(plan.yearlyPriceMinor / 100).toFixed(2)}/yr
+                  {plan.monthlyPriceMinor > 0 && (
+                    <span className="ml-1 text-muted-foreground/60">
+                      · saves {Math.round((1 - plan.yearlyPriceMinor / (plan.monthlyPriceMinor * 12)) * 100)}% yearly
+                    </span>
+                  )}
                 </p>
+                {synced && (
+                  <p className="mt-0.5 text-xs text-muted-foreground/60 font-mono">
+                    Monthly: {plan.stripeMonthlyPriceId} · Yearly: {plan.stripeYearlyPriceId}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <Button variant="outline" size="sm" onClick={() => startEdit(plan)}>
