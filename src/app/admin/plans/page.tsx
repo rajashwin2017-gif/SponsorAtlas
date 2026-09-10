@@ -66,7 +66,9 @@ const emptyForm = {
   highlighted: false,
   displayOrder: 0,
   monthlyPrice: "",
-  discountPct: "20",  // default 20% yearly discount
+  yearlyPrice: "",
+  applyDiscount: false,
+  discountPct: "20",
 };
 
 export default function AdminPlansPage() {
@@ -108,7 +110,8 @@ export default function AdminPlansPage() {
     const monthly = plan.monthlyPriceMinor / 100;
     const yearly = plan.yearlyPriceMinor / 100;
     const fullYearly = monthly * 12;
-    const pct = fullYearly > 0 ? Math.round((1 - yearly / fullYearly) * 100) : 20;
+    const pct = fullYearly > 0 ? Math.round((1 - yearly / fullYearly) * 100) : 0;
+    const hasDiscount = pct > 0;
     setForm({
       planId: plan.planId,
       name: plan.name,
@@ -117,7 +120,9 @@ export default function AdminPlansPage() {
       highlighted: plan.highlighted,
       displayOrder: plan.displayOrder,
       monthlyPrice: monthly.toFixed(2),
-      discountPct: pct.toString(),
+      yearlyPrice: yearly.toFixed(2),
+      applyDiscount: hasDiscount,
+      discountPct: hasDiscount ? pct.toString() : "20",
     });
     setFormError("");
     setShowForm(true);
@@ -129,8 +134,13 @@ export default function AdminPlansPage() {
     setSaving(true);
 
     const monthlyMinor = Math.round(Number(form.monthlyPrice) * 100);
-    const discountPct = Math.min(100, Math.max(0, Number(form.discountPct) || 0));
-    const yearlyMinor = Math.round(monthlyMinor * 12 * (1 - discountPct / 100));
+    let yearlyMinor: number;
+    if (form.applyDiscount) {
+      const discountPct = Math.min(100, Math.max(0, Number(form.discountPct) || 0));
+      yearlyMinor = Math.round(monthlyMinor * 12 * (1 - discountPct / 100));
+    } else {
+      yearlyMinor = Math.round(Number(form.yearlyPrice) * 100);
+    }
 
     const body = {
       planId: form.planId,
@@ -215,28 +225,83 @@ export default function AdminPlansPage() {
                 step="0.01"
                 min="0"
                 value={form.monthlyPrice}
-                onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
+                onChange={(e) => {
+                  const mp = e.target.value;
+                  // If discount is on, auto-recalculate yearly
+                  if (form.applyDiscount) {
+                    const pct = Math.min(100, Math.max(0, Number(form.discountPct) || 0));
+                    const yr = (Number(mp) * 12 * (1 - pct / 100)).toFixed(2);
+                    setForm({ ...form, monthlyPrice: mp, yearlyPrice: yr });
+                  } else {
+                    setForm({ ...form, monthlyPrice: mp });
+                  }
+                }}
                 placeholder="6.49"
                 required
               />
-              {Number(form.monthlyPrice) > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Full yearly = £{(Number(form.monthlyPrice) * 12).toFixed(2)}/yr
-                </p>
-              )}
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Yearly discount (%)</label>
+              <label className="mb-1.5 block text-sm font-medium">Yearly price (£)</label>
               <Input
                 type="number"
-                step="1"
+                step="0.01"
                 min="0"
-                max="100"
-                value={form.discountPct}
-                onChange={(e) => setForm({ ...form, discountPct: e.target.value })}
-                placeholder="20"
+                value={form.yearlyPrice}
+                onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
+                placeholder="59.00"
+                disabled={form.applyDiscount}
+                required
               />
-              <p className="mt-1 text-xs text-muted-foreground">Enter 0 for no discount</p>
+              {form.applyDiscount && (
+                <p className="mt-1 text-xs text-muted-foreground">Auto-calculated from discount</p>
+              )}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={form.applyDiscount}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    if (on && Number(form.monthlyPrice) > 0) {
+                      const pct = Math.min(100, Math.max(0, Number(form.discountPct) || 20));
+                      const yr = (Number(form.monthlyPrice) * 12 * (1 - pct / 100)).toFixed(2);
+                      setForm({ ...form, applyDiscount: true, yearlyPrice: yr });
+                    } else {
+                      setForm({ ...form, applyDiscount: on });
+                    }
+                  }}
+                  className="size-4 rounded accent-emerald-500"
+                />
+                Apply yearly discount
+              </label>
+              {form.applyDiscount && (
+                <div className="mt-3">
+                  <label className="mb-1.5 block text-sm font-medium">Discount (%)</label>
+                  <Input
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="100"
+                    value={form.discountPct}
+                    onChange={(e) => {
+                      const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                      const yr = Number(form.monthlyPrice) > 0
+                        ? (Number(form.monthlyPrice) * 12 * (1 - pct / 100)).toFixed(2)
+                        : form.yearlyPrice;
+                      setForm({ ...form, discountPct: e.target.value, yearlyPrice: yr });
+                    }}
+                    placeholder="20"
+                    className="w-32"
+                  />
+                  {Number(form.monthlyPrice) > 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      £{(Number(form.monthlyPrice) * 12).toFixed(2)}/yr → £{form.yearlyPrice}/yr
+                      &nbsp;·&nbsp;save £{(Number(form.monthlyPrice) * 12 - Number(form.yearlyPrice)).toFixed(2)}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium">Tagline (optional)</label>
@@ -287,23 +352,6 @@ export default function AdminPlansPage() {
             />
             Highlight this plan (shown as "Most Popular" style card)
           </label>
-
-          {Number(form.monthlyPrice) > 0 && (() => {
-            const monthly = Number(form.monthlyPrice);
-            const pct = Math.min(100, Math.max(0, Number(form.discountPct) || 0));
-            const fullYearly = monthly * 12;
-            const discountedYearly = Math.round(fullYearly * (1 - pct / 100) * 100) / 100;
-            const saving = Math.round((fullYearly - discountedYearly) * 100) / 100;
-            return (
-              <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 space-y-1">
-                <p className="font-medium">Pricing summary</p>
-                <p>Monthly: <span className="font-semibold">£{monthly.toFixed(2)}/mo</span></p>
-                <p>Yearly: <span className="font-semibold">£{discountedYearly.toFixed(2)}/yr</span>
-                  {pct > 0 && <span className="ml-2 text-emerald-700 font-medium">(saving £{saving.toFixed(2)} · {pct}% off)</span>}
-                </p>
-              </div>
-            );
-          })()}
 
           <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
             <Zap className="size-3.5 shrink-0" />
