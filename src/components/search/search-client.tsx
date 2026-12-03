@@ -493,42 +493,63 @@ export function SearchClient({
   );
 
   return (
-    <div className="container py-10 sm:py-14">
+    <div className="bg-sand-50">
       {/* Header */}
-      <header className="mx-auto max-w-xl text-center">
-        <p className="eyebrow text-red-600">UK Sponsor Intelligence</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight sm:text-5xl">Sponsor Search</h1>
-        <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-muted-foreground">
-          <span className="font-semibold text-foreground tabular">126,349</span> verified UK sponsors with{" "}
-          <span className="font-semibold text-foreground">real 2025 hiring data</span>.
-        </p>
+      <section className="border-b border-sand-300 bg-white">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-[18px] px-4 pb-8 pt-12 sm:px-6">
+          <div className="flex flex-wrap items-center gap-7">
+            <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-3">
+              <h1 className="font-display text-[clamp(32px,4vw,40px)] font-extrabold tracking-[-0.01em] text-ink">
+                UK employer research
+              </h1>
+              <p className="font-bold text-red-700">Find UK employers with a sponsor licence</p>
+              <p className="max-w-[760px] text-[17px] text-[#3D3D3D]">
+                Search <span className="font-semibold text-ink tabular">126,000+</span> organisations on the
+                Home Office Register of Licensed Sponsors, with real 2025 Certificate of Sponsorship data. A
+                licence means an employer <em>can</em> sponsor – not that every role is sponsored.
+              </p>
+            </div>
+            <img
+              src="/images/design/employers-hero.jpg"
+              alt="Three nurses talking in a hospital corridor"
+              width={1200}
+              height={900}
+              className="hidden aspect-[4/3] w-full min-w-0 max-w-[400px] flex-[0_1_360px] rounded-2xl object-cover md:block"
+            />
+          </div>
 
-        {/* Search field */}
-        <div className="relative mt-7">
-          <label htmlFor="sponsor-search" className="sr-only">Search sponsors</label>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            id="sponsor-search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search company, city or industry…"
-            autoComplete="off"
-            className="h-14 w-full rounded-2xl border border-border bg-card pl-12 pr-12 text-base text-foreground shadow-sm outline-none transition duration-200 placeholder:text-muted-foreground focus:border-red-600/40 focus:shadow-[0_0_0_4px_hsl(356.5_95%_45.7%/0.08)]"
-          />
-          {q && (
-            <button
-              onClick={() => setQ("")}
-              aria-label="Clear search"
-              className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
-          )}
+          {/* Search field */}
+          <div className="relative">
+            <label htmlFor="sponsor-search" className="mb-1.5 block text-sm font-semibold">
+              Employer name, town or industry
+            </label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#5A5A5A]" />
+              <input
+                id="sponsor-search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="e.g. NHS, Manchester or Technology"
+                autoComplete="off"
+                className="min-h-12 w-full rounded-lg border border-sand-500 bg-white py-3 pl-12 pr-12 text-base text-ink outline-none transition placeholder:text-[#8A8580] focus:border-ink focus:ring-2 focus:ring-red-600/25"
+              />
+              {q && (
+                <button
+                  onClick={() => setQ("")}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-[#5A5A5A] transition-colors hover:bg-sand-100 hover:text-ink"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-      </header>
+      </section>
 
+      <div className="mx-auto max-w-[1200px] px-4 pb-[72px] pt-8 sm:px-6">
       {/* Body */}
-      <div className="mt-12 grid gap-8 lg:grid-cols-[248px_1fr] lg:gap-10">
+      <div className="grid gap-8 lg:grid-cols-[248px_1fr] lg:gap-10">
         {/* Filter rail (desktop) — one self-contained scroll column, no nested scrollers */}
         <aside className="hidden lg:block">
           <div className="sticky top-24 flex max-h-[calc(100dvh-7rem)] flex-col">
@@ -704,6 +725,7 @@ export function SearchClient({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

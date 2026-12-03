@@ -174,6 +174,8 @@ model User {
   payments            Payment[]
   invoices            Invoice[]
   auditLogs           AuditLog[]           @relation("AuditLogActor")
+  trackedJobs         TrackedJob[]
+  jobAlerts           JobAlert[]
 
   @@index([role])
   @@index([stripeCustomerId])
@@ -380,4 +382,72 @@ model VerificationToken {
 
   @@unique([identifier, token])
   @@map("verification_tokens")
+}
+
+// A job the user has saved or clicked Apply on, tracked through the
+// application stages shown on My account (saved → applied → interview → offer → closed).
+model TrackedJob {
+  id             String    @id @default(uuid())
+  userId         String
+  jobKey         String // stable key: curated advert URL or careers-feed job id
+  title          String
+  employer       String
+  place          String
+  url            String?
+  stage          String    @default("saved")
+  applyClickedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobKey])
+  @@index([userId])
+  @@map("tracked_jobs")
+}
+
+// Saved job search the user wants to hear about.
+model JobAlert {
+  id        String   @id @default(uuid())
+  userId    String
+  keywords  String
+  place     String?
+  frequency String   @default("weekly") // "daily" | "weekly"
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("job_alerts")
+}
+
+// A job advert shown on the public jobs board. Managed in Admin › Job listings.
+model ListedJob {
+  id             String    @id @default(uuid())
+  countryCode    String    @db.VarChar(2) // "UK", "IE", "CA", …
+  title          String
+  employer       String
+  place          String
+  routeLabel     String // e.g. "UK · SKILLED WORKER VISA – SPONSORSHIP STATED"
+  pay            String    @db.Text
+  requirements   String    @db.Text
+  source         String // e.g. "Teaching Vacancies (GOV.UK)"
+  closesLabel    String // shown as-is, e.g. "30 Nov 2026" or "Not stated – recheck weekly"
+  closesAt       DateTime? // hidden automatically after this date
+  label          String    @default("s") // s = visa support stated, r = restricted, u = not stated
+  noteHead       String    @default("Visa:")
+  note           String    @db.Text
+  applyUrl       String    @db.Text
+  publishedLabel String    @default("")
+  category       String? // teaching, it, office, nurse, carer, chef, hotel, construction, warehouse, farming …
+  overseas       String? // "Accepted – sponsorship stated"
+  wording        String?   @db.Text // the advert's exact sponsorship wording
+  inUkNote       String?   @db.Text // who can apply from inside the UK
+  active         Boolean   @default(true)
+  reviewedAt     DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([active, closesAt])
+  @@map("listed_jobs")
 }

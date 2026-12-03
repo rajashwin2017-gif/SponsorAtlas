@@ -3,9 +3,9 @@ import { SiteFooter } from "@/components/site-footer";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="dc-root">
       <SiteHeader />
-      <main className="flex-1">{children}</main>
+      {children}
       <SiteFooter />
     </div>
   );

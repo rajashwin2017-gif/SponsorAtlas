@@ -173,7 +173,7 @@ export async function sendSubscriptionEmail(
   opts: {
     name: string | null;
     plan: string;
-    interval: "month" | "year";
+    interval: "month" | "year" | "pass";
     amountMinor: number;
     currency: string;
     invoiceUrl?: string | null;
@@ -182,9 +182,10 @@ export async function sendSubscriptionEmail(
 ) {
   const planLabel = PLAN_LABEL[opts.plan] ?? opts.plan;
   const greeting = opts.name ? `Hi ${opts.name},` : "Hi there,";
-  const intervalLabel = opts.interval === "year" ? "yearly" : "monthly";
+  const intervalLabel = opts.interval === "year" ? "yearly" : opts.interval === "pass" ? "once (3-month pass)" : "monthly";
   const amount = (opts.amountMinor / 100).toFixed(2);
-  const currencySymbol = opts.currency.toUpperCase() === "GBP" ? "£" : opts.currency.toUpperCase() + " ";
+  const cur = opts.currency.toUpperCase();
+  const currencySymbol = cur === "GBP" ? "£" : cur === "USD" ? "US$" : cur === "INR" ? "₹" : cur + " ";
   const features = PLAN_FEATURES[opts.plan] ?? [];
 
   const featureList = features
@@ -317,4 +318,61 @@ export async function sendPlanChangedEmail(
     html,
     "plan-changed"
   );
+}
+
+// ─── Scam / listing reports ──────────────────────────────────────────────────
+
+function escapeHtml(s: string) {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Internal notification to the support inbox when someone submits /report-scam. */
+export async function sendScamReportEmail(report: {
+  reference: string;
+  type: string;
+  link?: string;
+  details: string;
+  paidOrSharedId: boolean;
+  replyTo?: string;
+}) {
+  const to = process.env.SUPPORT_EMAIL ?? "support@thesponsorfinder.com";
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:6px 12px 6px 0;font-size:13px;color:#5A5A5A;vertical-align:top;white-space:nowrap;">${k}</td><td style="padding:6px 0;font-size:14px;color:#141414;">${v}</td></tr>`;
+  const html = emailBase(
+    `New report ${report.reference}`,
+    `<h1 style="margin:0 0 16px;font-size:22px;font-weight:800;color:#141414;">New report ${escapeHtml(report.reference)}</h1>
+    <table style="border-collapse:collapse;width:100%;">
+      ${row("Reporting", escapeHtml(report.type))}
+      ${row("Link", report.link ? escapeHtml(report.link) : "—")}
+      ${row("Paid / shared ID", report.paidOrSharedId ? "<strong style=\"color:#B3241D\">Yes</strong>" : "No")}
+      ${row("Reply to", report.replyTo ? escapeHtml(report.replyTo) : "Not given")}
+    </table>
+    ${divider()}
+    <p style="margin:0;font-size:14px;color:#141414;line-height:1.6;white-space:pre-wrap;">${escapeHtml(report.details)}</p>`
+  );
+  await send(to, `[Report ${report.reference}] ${report.type}`, html, "scam-report");
+}
+
+/** Internal notification when someone submits a candidate story on /testimonials. */
+export async function sendStorySubmissionEmail(story: {
+  reference: string;
+  name: string;
+  role: string;
+  story: string;
+}) {
+  const to = process.env.SUPPORT_EMAIL ?? "support@thesponsorfinder.com";
+  const html = emailBase(
+    `New candidate story ${story.reference}`,
+    `<h1 style="margin:0 0 16px;font-size:22px;font-weight:800;color:#141414;">New candidate story ${escapeHtml(story.reference)}</h1>
+    <p style="margin:0 0 6px;font-size:14px;color:#141414;"><strong>${escapeHtml(story.name)}</strong> · ${escapeHtml(story.role)}</p>
+    <p style="margin:0 0 12px;font-size:13px;color:#5A5A5A;">Consent to publish first name, role and story: given on the form. Check the details with them before publishing.</p>
+    ${divider()}
+    <p style="margin:0;font-size:14px;color:#141414;line-height:1.6;white-space:pre-wrap;">${escapeHtml(story.story)}</p>`
+  );
+  await send(to, `[Story ${story.reference}] ${story.name}`, html, "story");
 }

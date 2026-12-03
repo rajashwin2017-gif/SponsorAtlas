@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { LayoutDashboard, Users, CreditCard, Receipt, LogOut, ShieldCheck, Tag, Wrench } from "lucide-react";
+import { LayoutGrid, LayoutDashboard, Users, CreditCard, Receipt, LogOut, ShieldCheck, Tag, Wrench, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin", label: "Modules", icon: LayoutGrid },
+  { href: "/admin/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/jobs", label: "Job listings", icon: Briefcase },
   { href: "/admin/plans", label: "Plans", icon: Tag },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard },
   { href: "/admin/payments", label: "Payments", icon: Receipt },

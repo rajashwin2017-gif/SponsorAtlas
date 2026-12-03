@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, EB_Garamond } from "next/font/google";
+import { Inter, JetBrains_Mono, Montserrat } from "next/font/google";
 import "./globals.css";
+import "./design-pages.css";
 import { ToastProvider } from "@/components/ui/toast";
-import { CustomCursor } from "@/components/custom-cursor";
 import { AuthSessionProvider } from "@/components/session-provider";
 import { DevTierUnlock } from "@/components/dev-tier-unlock";
 import { ChunkErrorRecovery } from "@/components/chunk-error-recovery";
@@ -17,10 +17,10 @@ const mono = JetBrains_Mono({
   variable: "--font-mono",
   display: "swap",
 });
-// Classic Garamond serif for hero / section headings — formal, elegant, authoritative.
-const ebGaramond = EB_Garamond({
+// Montserrat ExtraBold for headings and the wordmark.
+const montserrat = Montserrat({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["700", "800"],
   variable: "--font-display",
   display: "swap",
 });
@@ -47,14 +47,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${inter.variable} ${mono.variable} ${ebGaramond.variable} font-sans`}>
+    <html lang="en-GB">
+      <body className={`${inter.variable} ${mono.variable} ${montserrat.variable} font-sans`}>
         {/* Dev-only: auto-unlock Pro+ for local testing. Never runs in production. */}
         {process.env.NODE_ENV !== "production" && <DevTierUnlock />}
         <ChunkErrorRecovery />
         <AuthSessionProvider>
           <ToastProvider>
-            <CustomCursor />
             {children}
           </ToastProvider>
         </AuthSessionProvider>

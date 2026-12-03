@@ -29,3 +29,15 @@ export function timeAgo(iso: string | null): string {
   if (days < 365) return `${Math.round(days / 30)} months ago`;
   return `${Math.round(days / 365)} years ago`;
 }
+
+/** Short visa-route labels as used in the design ("Skilled Worker, GBM"). */
+export function shortRoutes(routes: string[]): string {
+  const short = routes.map((r) =>
+    /^Global Business Mobility/i.test(r)
+      ? "GBM"
+      : /^Government Authorised Exchange/i.test(r) || /^Temporary Worker: Government Authorised Exchange/i.test(r)
+      ? "GAE"
+      : r.replace(/^(Temporary Worker|Worker):\s*/i, "")
+  );
+  return Array.from(new Set(short)).join(", ");
+}

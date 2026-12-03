@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LegalLayout, LegalSection } from "@/components/design/legal-layout";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | The Sponsor Finder",
+  title: "Terms of service",
   description: "Terms and conditions for using The Sponsor Finder platform.",
 };
 
@@ -13,11 +14,12 @@ const URL = "https://thesponsorfinder.com";
 
 export default function TermsPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="font-display text-4xl font-bold tracking-tight">Terms of Service</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {LAST_UPDATED}</p>
-
-      <div className="mt-10 max-w-none">
+    <LegalLayout
+      title="Terms of service"
+      intro="The agreement between you and us when you use The Sponsor Finder."
+      updated={LAST_UPDATED}
+      current="/terms"
+    >
 
         <Section title="1. Agreement to these terms">
           <p>
@@ -99,8 +101,10 @@ export default function TermsPage() {
           </p>
           <h3>Refunds</h3>
           <p>
-            Refunds are issued at our discretion. If you believe you have been charged in error, contact us within
-            14 days at <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+            If you are a consumer, you can cancel within 14 days of buying. How refunds work, including if you
+            start using the Service during that time, is set out in our{" "}
+            <Link href="/refunds">refunds and cancellation policy</Link>. If you believe you have been charged in
+            error, contact us at <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
           </p>
           <h3>Price changes</h3>
           <p>
@@ -188,18 +192,10 @@ export default function TermsPage() {
           </p>
         </Section>
 
-      </div>
-    </div>
+    </LegalLayout>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="text-xl font-semibold text-foreground">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm text-muted-foreground leading-relaxed [&_h3]:font-medium [&_h3]:text-foreground [&_h3]:mt-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_a]:text-red-600 [&_a]:underline-offset-2 [&_a]:hover:underline [&_strong]:text-foreground">
-        {children}
-      </div>
-    </section>
-  );
+  return <LegalSection title={title}>{children}</LegalSection>;
 }

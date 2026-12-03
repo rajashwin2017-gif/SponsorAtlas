@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LegalLayout, LegalSection } from "@/components/design/legal-layout";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | The Sponsor Finder",
+  title: "Privacy policy",
   description: "How The Sponsor Finder collects, uses and protects your personal data.",
 };
 
@@ -13,11 +14,12 @@ const URL = "https://thesponsorfinder.com";
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="font-display text-4xl font-bold tracking-tight">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {LAST_UPDATED}</p>
-
-      <div className="prose prose-zinc dark:prose-invert mt-10 max-w-none">
+    <LegalLayout
+      title="Privacy policy"
+      intro="How we collect, use and protect your personal data."
+      updated={LAST_UPDATED}
+      current="/privacy"
+    >
 
         <Section title="1. Who we are">
           <p>
@@ -188,16 +190,10 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-      </div>
-    </div>
+    </LegalLayout>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="text-xl font-semibold text-foreground">{title}</h2>
-      <div className="mt-3 space-y-3 text-muted-foreground leading-relaxed">{children}</div>
-    </section>
-  );
+  return <LegalSection title={title}>{children}</LegalSection>;
 }

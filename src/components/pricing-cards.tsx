@@ -141,7 +141,9 @@ export function PricingCards() {
     fetch("/api/plans")
       .then((r) => (r.ok ? r.json() : []))
       .then((data: ApiPlan[]) => {
-        const base = data.length ? data : FALLBACK_PLANS;
+        // Free is always rendered from FREE_PLAN; drop any "free" row the admin created.
+        const paid = data.filter((p) => p.planId !== "free");
+        const base = paid.length ? paid : FALLBACK_PLANS;
         setPlans(base.map((p) => ({ ...p, features: STATIC_FEATURES[p.planId] ?? p.features })));
       })
       .catch(() => setPlans(FALLBACK_PLANS))
@@ -247,41 +249,26 @@ export function PricingCards() {
   return (
     <div>
       {/* Billing toggle */}
-      <div className="mb-10 flex items-center justify-center gap-3">
-        <span
-          className={cn(
-            "text-sm font-medium",
-            !yearly && "text-foreground",
-            yearly && "text-muted-foreground"
-          )}
-        >
-          Monthly
-        </span>
-        <button
-          onClick={() => setYearly((v) => !v)}
-          className={cn(
-            "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            yearly ? "bg-emerald-500" : "bg-muted"
-          )}
-          aria-checked={yearly}
-          role="switch"
-        >
-          <span
-            className={cn(
-              "inline-block size-4 rounded-full bg-white shadow transition-transform",
-              yearly ? "translate-x-6" : "translate-x-1"
-            )}
-          />
-        </button>
-        <span
-          className={cn(
-            "text-sm font-medium",
-            yearly && "text-foreground",
-            !yearly && "text-muted-foreground"
-          )}
-        >
-          Annual
-        </span>
+      <div className="mb-10 flex justify-center">
+        <div role="group" aria-label="Billing period" className="flex items-center gap-0.5 rounded-full border border-sand-400 bg-white p-1">
+          {[
+            { v: false, label: "Monthly" },
+            { v: true, label: "Yearly" },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-pressed={yearly === o.v}
+              onClick={() => setYearly(o.v)}
+              className={cn(
+                "min-h-9 rounded-full px-4 text-sm font-bold transition-colors",
+                yearly === o.v ? "bg-ink text-white" : "text-[#3D3D3D] hover:text-ink"
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -312,52 +299,32 @@ export function PricingCards() {
             ctaLabel = planMinor > currentMinor ? `Upgrade to ${plan.name}` : `Switch to ${plan.name}`;
           }
 
-          const isProPlus = plan.planId === "pro_plus";
-          const isPro = plan.planId === "pro";
-
           return (
             <div
               key={plan.planId}
               className={cn(
-                "relative flex flex-col rounded-2xl border overflow-hidden transition-all duration-200",
-                isProPlus ? "border-amber-400/80 ring-2 ring-amber-400/25 lg:-translate-y-2" :
-                isPro ? "border-red-500/40" :
-                "border-border bg-card hover:border-border/80"
+                "relative flex flex-col rounded-2xl bg-white p-7",
+                plan.highlighted ? "border-2 border-ink shadow-[0_18px_40px_-24px_rgba(20,20,20,0.45)]" : "border border-sand-300"
               )}
             >
-              {/* Coloured header for Pro and Pro Plus+ */}
-              {(isPro || isProPlus) && (
-                <div
-                  className={cn(
-                    "flex items-center justify-between px-6 py-4",
-                    isPro ? "bg-red-600" : "bg-gradient-to-r from-orange-400 to-amber-500"
-                  )}
-                >
-                  <h3 className="font-heading text-lg font-bold text-white">{plan.name}</h3>
-                  {isCurrentPlan && (
-                    <span className="rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
-                      Current
-                    </span>
-                  )}
-                  {plan.badge && !isCurrentPlan && (
-                    <span className="rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
-                      {plan.badge}
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-2xl font-extrabold">{plan.name}</h3>
+                {isCurrentPlan ? (
+                  <span className="rounded-md bg-ink px-2.5 py-1 text-xs font-bold text-white">Current</span>
+                ) : plan.badge ? (
+                  <span className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{plan.badge}</span>
+                ) : null}
+              </div>
 
-              <div className={cn("flex flex-col flex-1 p-6", (isPro || isProPlus) ? "bg-card" : "")}>
-                {plan.planId === "free" && (
-                  <h3 className="font-heading text-lg font-bold">{plan.name}</h3>
-                )}
-
-                <div className={cn(plan.planId === "free" ? "mt-5" : "mt-4")}>
+              <div className="flex flex-1 flex-col">
+                <div className="mt-4">
                   <div className="flex items-baseline gap-1">
-                    <span className="font-heading text-4xl font-bold tabular">{displayPrice}</span>
-                    <span className="text-sm text-muted-foreground">{priceSuffix}</span>
+                    <span className="font-display text-4xl font-extrabold tabular">{displayPrice}</span>
+                    <span className="text-sm text-[#5A5A5A]">{priceSuffix}</span>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{altLabel}</p>
+                  <p className="mt-1 text-[13px] text-[#5A5A5A]">
+                    {plan.planId === "free" ? "Free forever. No card needed." : altLabel}
+                  </p>
                 </div>
 
                 {plan.planId === "free" ? (
@@ -368,7 +335,7 @@ export function PricingCards() {
                   ) : (
                     <Link
                       href="/register"
-                      className="mt-6 inline-flex w-full items-center justify-center rounded-lg border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-muted"
+                      className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-[10px] border-[1.5px] border-ink px-4 text-base font-bold text-ink transition-colors hover:bg-ink hover:text-white"
                     >
                       Start free
                     </Link>
@@ -380,8 +347,8 @@ export function PricingCards() {
                 ) : (
                   <button
                     className={cn(
-                      "mt-6 w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2",
-                      isPro ? "bg-red-600" : "bg-gradient-to-r from-orange-400 to-amber-500"
+                      "mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-base font-bold transition-colors disabled:opacity-50",
+                      plan.highlighted ? "bg-red-600 text-white hover:bg-red-700" : "bg-ink text-white hover:bg-black"
                     )}
                     disabled={isBusy}
                     onClick={() => handleCta(plan.planId)}
@@ -397,8 +364,8 @@ export function PricingCards() {
                 <ul className="mt-6 space-y-3">
                   {plan.features.map((f) => (
                     <li key={f} className="flex items-start gap-2.5 text-sm">
-                      <Check className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                      <span className="text-muted-foreground">{f}</span>
+                      <Check className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
+                      <span className="text-[#3D3D3D]">{f}</span>
                     </li>
                   ))}
                 </ul>

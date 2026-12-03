@@ -4,12 +4,15 @@ import { useState } from "react";
 import { Hash, ShieldCheck, Copy, Check, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BackToModules } from "@/components/admin/back-to-modules";
 
 export default function AdminToolsPage() {
   return (
     <div className="space-y-8">
+      <BackToModules />
+
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Admin Tools</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Developer Tools</h1>
         <p className="text-sm text-muted-foreground mt-1">Debug utilities — admin only.</p>
       </div>
 

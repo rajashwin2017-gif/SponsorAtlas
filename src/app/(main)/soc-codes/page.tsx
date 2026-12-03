@@ -1,17 +1,17 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { SocClient } from "@/components/soc/soc-client";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Suspense } from "react";
+import { SocCodesPage } from "@/components/design/pages/soc";
 
 export const metadata: Metadata = {
-  title: "SOC Code Intelligence",
-  description: "Look up UK SOC occupation codes, official Skilled Worker going & lower salary rates and Immigration Salary List status, and check visa salary eligibility. Sourced from gov.uk.",
+  title: "UK SOC codes – job occupation codes",
+  description:
+    "Find the UK occupation (SOC) code for your job, with official Skilled Worker going rates and Immigration Salary List status from GOV.UK.",
 };
 
-export default function SocCodesPage() {
+export default function Page() {
   return (
-    <Suspense fallback={<div className="container max-w-4xl py-10"><Skeleton className="mx-auto h-14 w-full max-w-xl" /></div>}>
-      <SocClient />
+    <Suspense fallback={null}>
+      <SocCodesPage />
     </Suspense>
   );
 }

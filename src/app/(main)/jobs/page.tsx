@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { JobsClient } from "@/components/jobs/jobs-client";
-import { getLiveJobs } from "@/lib/job-feed";
+import { JobsPage } from "@/components/design/pages/jobs";
+import { getBoardJobs } from "@/lib/jobs/store";
 
 export const metadata: Metadata = {
-  title: "Job Board",
+  title: "Find jobs abroad",
   description:
-    "Live UK visa-sponsored jobs fetched directly from licensed employers' own career systems. Every listing is genuine and from a verified sponsor on the Home Office register.",
+    "Live jobs abroad where the advert offers sponsorship or visa support. Each listing links to the employer's original advert, with its source and closing date.",
 };
 
-// Re-aggregate the live feeds at most once an hour.
 export const revalidate = 3600;
 
-export default async function JobsPage() {
-  const jobs = await getLiveJobs();
-  return (
-    <Suspense fallback={null}>
-      <JobsClient jobs={jobs} />
-    </Suspense>
-  );
+export default async function Page() {
+  const board = await getBoardJobs();
+  return <JobsPage jobs={board.jobs} reviewedLine={board.reviewedLine} />;
 }

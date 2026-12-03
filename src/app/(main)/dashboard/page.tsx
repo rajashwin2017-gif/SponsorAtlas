@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { DashboardClient } from "@/components/dashboard/dashboard-client";
+import { DashboardPage } from "@/components/design/pages/dashboard";
 
 export const metadata: Metadata = {
-  title: "Dashboard",
-  description: "Your saved sponsors, fit checks and opportunity alerts.",
+  title: "My account",
+  description: "Your applications, job alerts, checks and plan.",
+  robots: { index: false },
 };
 
-export default function DashboardPage() {
-  return (
-    <Suspense>
-      <DashboardClient />
-    </Suspense>
-  );
+export default function Page() {
+  return <DashboardPage />;
 }

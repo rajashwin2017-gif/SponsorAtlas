@@ -7,7 +7,7 @@ import { sendVerificationEmail } from "@/lib/email";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
 const registerSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),
+  name: z.string().trim().max(100, "Name is too long").optional(),
   email: z.string().trim().email("Enter a valid email address").max(255, "Email is too long"),
   password: z.string().min(6, "Password must be at least 6 characters").max(72, "Password is too long"),
 });
@@ -30,8 +30,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { name, password } = parsed.data;
+  const { password } = parsed.data;
   const email = parsed.data.email.toLowerCase();
+  // The sign-up form only asks for email and password; use the email's local part until the user sets a name.
+  const name = parsed.data.name || email.split("@")[0];
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } });

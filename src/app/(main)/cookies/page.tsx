@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LegalLayout, LegalSection } from "@/components/design/legal-layout";
 
 export const metadata: Metadata = {
-  title: "Cookie Policy | The Sponsor Finder",
+  title: "Cookie policy",
   description: "How The Sponsor Finder uses cookies and similar technologies.",
 };
 
@@ -12,11 +13,12 @@ const EMAIL = "support@thesponsorfinder.com";
 
 export default function CookiesPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="font-display text-4xl font-bold tracking-tight">Cookie Policy</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {LAST_UPDATED}</p>
-
-      <div className="mt-10">
+    <LegalLayout
+      title="Cookie policy"
+      intro="Which cookies we use, and why."
+      updated={LAST_UPDATED}
+      current="/cookies"
+    >
 
         <Section title="1. What are cookies?">
           <p>
@@ -161,20 +163,12 @@ export default function CookiesPage() {
           </p>
         </Section>
 
-      </div>
-    </div>
+    </LegalLayout>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="text-xl font-semibold text-foreground">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm text-muted-foreground leading-relaxed [&_strong]:text-foreground [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_a]:text-red-600 [&_a]:underline-offset-2 [&_a]:hover:underline">
-        {children}
-      </div>
-    </section>
-  );
+  return <LegalSection title={title}>{children}</LegalSection>;
 }
 
 function CookieRow({

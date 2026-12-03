@@ -5,6 +5,7 @@ import { Plus, Pencil, Archive, CheckCircle2, AlertTriangle, Lock, Check, Zap } 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { BackToModules } from "@/components/admin/back-to-modules";
 
 interface Plan {
   id: string;
@@ -158,9 +159,11 @@ export default function AdminPlansPage() {
 
   return (
     <div className="space-y-6">
+      <BackToModules />
+
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Plans</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Plans & Pricing</h1>
           <p className="mt-1 text-sm text-muted-foreground">Manage pricing plans shown on the public pricing page.</p>
         </div>
         <Button variant="gradient" size="sm" onClick={startCreate}>

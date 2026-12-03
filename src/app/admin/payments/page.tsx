@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { BackToModules } from "@/components/admin/back-to-modules";
 
 interface AdminPayment {
   id: string;
@@ -57,8 +58,10 @@ export default function AdminPaymentsPage() {
 
   return (
     <div className="space-y-6">
+      <BackToModules />
+
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Payments</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Payments & Refunds</h1>
         <p className="mt-1 text-sm text-muted-foreground">{total} payments on record</p>
       </div>
 

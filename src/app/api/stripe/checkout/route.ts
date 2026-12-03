@@ -4,9 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { stripe, getPlanPriceId } from "@/lib/stripe";
 import { handleApiError, ApiError } from "@/lib/api-error";
+import { getFxRates } from "@/lib/fx";
+import { convertMinor, getProPrices, PASS_MONTHS, type Currency } from "@/lib/pricing";
 
+// New shape (Pricing / Checkout pages): { plan: "pro", period: "monthly" | "pass", currency }.
+// Legacy shape still accepted: { plan, yearly }.
 const schema = z.object({
   plan: z.string().min(1, "Plan is required"),
+  period: z.enum(["monthly", "pass"]).optional(),
+  currency: z.enum(["GBP", "USD", "INR"]).default("GBP"),
   yearly: z.boolean().default(false),
 });
 
@@ -14,41 +20,30 @@ export async function POST(req: NextRequest) {
   try {
     if (!stripe) {
       return NextResponse.json(
-        { error: "Stripe is not configured. Add STRIPE_SECRET_KEY to your .env file." },
+        { error: "Payments aren't set up yet. Please try again later." },
         { status: 503 }
       );
     }
 
     const sessionUser = await requireUser();
-
-    const body = await req.json().catch(() => null);
-    const parsed = schema.safeParse(body);
-    if (!parsed.success) {
-      throw new ApiError("Invalid plan selection", 400);
-    }
-
+    const parsed = schema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) throw new ApiError("Invalid plan selection", 400);
     const { plan, yearly } = parsed.data;
-    const priceId = await getPlanPriceId(plan, yearly);
-    if (!priceId) {
-      throw new ApiError("This plan isn't available for checkout yet", 400);
-    }
+    const period = parsed.data.period;
+    const currency = parsed.data.currency as Currency;
 
     const user = await prisma.user.findUniqueOrThrow({ where: { id: sessionUser.id } });
 
-    // Block existing subscribers from creating a second subscription via
-    // Checkout — they must use /api/stripe/change-plan instead.
     const activeSub = await prisma.subscription.findFirst({
-      where: { userId: user.id, status: { in: ["active", "trialing"] } },
+      where: { userId: user.id, status: { in: ["active", "trialing"] }, NOT: { interval: "pass" } },
     });
     if (activeSub) {
       throw new ApiError(
-        "You already have an active subscription. Use the plan switcher to change your plan.",
+        "You already have an active subscription. Manage it from My account › Billing.",
         400
       );
     }
 
-    // Reuse an existing Stripe customer for this user instead of letting
-    // Checkout create a new one each time, so billing history stays unified.
     let customerId = user.stripeCustomerId;
     if (!customerId) {
       const customer = await stripe.customers.create({
@@ -61,19 +56,109 @@ export async function POST(req: NextRequest) {
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-
-    const checkoutSession = await stripe.checkout.sessions.create({
-      mode: "subscription",
+    const common = {
       customer: customerId,
       client_reference_id: user.id,
-      line_items: [{ price: priceId, quantity: 1 }],
       success_url: `${baseUrl}/dashboard?upgraded=1`,
       cancel_url: `${baseUrl}/pricing?cancelled=1`,
       allow_promotion_codes: true,
-      subscription_data: { metadata: { userId: user.id, plan } },
-    });
+    } as const;
 
-    return NextResponse.json({ url: checkoutSession.url });
+    // ── Legacy: fixed Stripe price IDs (monthly / yearly) ──────────────────
+    if (!period) {
+      const priceId = await getPlanPriceId(plan, yearly);
+      if (!priceId) throw new ApiError("This plan isn't available for checkout yet", 400);
+      const s = await stripe.checkout.sessions.create({
+        ...common,
+        mode: "subscription",
+        line_items: [{ price: priceId, quantity: 1 }],
+        subscription_data: { metadata: { userId: user.id, plan } },
+      });
+      return NextResponse.json({ url: s.url });
+    }
+
+    if (plan !== "pro") throw new ApiError("This plan isn't available", 400);
+
+    const prices = await getProPrices();
+    const gbpMinor = period === "monthly" ? prices.monthly : prices.pass;
+    const fx = await getFxRates();
+    if (currency !== "GBP" && !fx.live) {
+      throw new ApiError(
+        "We can't get today's exchange rate right now. Please pay in pounds, or try again shortly.",
+        503
+      );
+    }
+    const amount = convertMinor(gbpMinor, currency, fx);
+    const meta = {
+      userId: user.id,
+      plan: "pro",
+      period,
+      currency,
+      gbpMinor: String(gbpMinor),
+      fxRate: currency === "GBP" ? "1" : String(fx[currency]),
+      fxDate: fx.date,
+    };
+
+    // Monthly in pounds keeps using the admin-managed Stripe price so existing
+    // reporting and plan sync keep working.
+    if (period === "monthly" && currency === "GBP") {
+      const priceId = await getPlanPriceId("pro", false);
+      if (priceId) {
+        const s = await stripe.checkout.sessions.create({
+          ...common,
+          mode: "subscription",
+          line_items: [{ price: priceId, quantity: 1 }],
+          subscription_data: { metadata: meta },
+        });
+        return NextResponse.json({ url: s.url });
+      }
+    }
+
+    const planRow = await prisma.plan.findUnique({ where: { planId: "pro" } });
+    const product = planRow?.stripeProductId ?? undefined;
+    const productData = product ? undefined : { name: "The Sponsor Finder Pro" };
+
+    if (period === "monthly") {
+      const s = await stripe.checkout.sessions.create({
+        ...common,
+        mode: "subscription",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: currency.toLowerCase(),
+              unit_amount: amount,
+              recurring: { interval: "month" },
+              ...(product ? { product } : { product_data: productData! }),
+            },
+          },
+        ],
+        subscription_data: { metadata: meta },
+      });
+      return NextResponse.json({ url: s.url });
+    }
+
+    // 3-month pass: one payment, never renews.
+    const s = await stripe.checkout.sessions.create({
+      ...common,
+      mode: "payment",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: currency.toLowerCase(),
+            unit_amount: amount,
+            ...(product
+              ? { product }
+              : { product_data: { name: `The Sponsor Finder Pro – ${PASS_MONTHS}-month pass` } }),
+          },
+        },
+      ],
+      invoice_creation: { enabled: true },
+      payment_intent_data: { metadata: { ...meta, kind: "pass" } },
+      metadata: { ...meta, kind: "pass", months: String(PASS_MONTHS) },
+    });
+    return NextResponse.json({ url: s.url });
   } catch (err) {
     return handleApiError(err);
   }

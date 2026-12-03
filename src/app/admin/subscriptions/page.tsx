@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { BackToModules } from "@/components/admin/back-to-modules";
 
 interface AdminSubscription {
   id: string;
@@ -41,6 +42,8 @@ export default function AdminSubscriptionsPage() {
 
   return (
     <div className="space-y-6">
+      <BackToModules />
+
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">Subscriptions</h1>
         <p className="mt-1 text-sm text-muted-foreground">{total} subscriptions on record</p>

@@ -18,7 +18,7 @@ async function syncSubscription(subscription: Stripe.Subscription) {
 
   const priceId = subscription.items.data[0]?.price.id;
   const mapped = priceId ? await getPlanFromPriceId(priceId) : undefined;
-  const plan = mapped?.plan ?? "pro";
+  const plan = mapped?.plan ?? subscription.metadata?.plan ?? "pro";
   const interval = mapped?.interval ?? "month";
   const periodEnd = (subscription as any).current_period_end
     ? new Date((subscription as any).current_period_end * 1000)
@@ -47,7 +47,7 @@ async function syncSubscription(subscription: Stripe.Subscription) {
   });
 
   const isActive = subscription.status === "active" || subscription.status === "trialing";
-  const effectivePlan = isActive ? plan : "free";
+  const effectivePlan = isActive ? plan : (await activePassEnd(user.id)) ? "pro" : "free";
 
   await prisma.user.update({
     where: { id: user.id },
@@ -61,6 +61,106 @@ async function syncSubscription(subscription: Stripe.Subscription) {
   });
 }
 
+
+// ── 3-month pass (one-off payment, never renews) ─────────────────────────────
+
+async function activePassEnd(userId: string): Promise<Date | null> {
+  const pass = await prisma.subscription.findFirst({
+    where: { userId, interval: "pass", status: "active", currentPeriodEnd: { gt: new Date() } },
+    orderBy: { currentPeriodEnd: "desc" },
+  });
+  return pass?.currentPeriodEnd ?? null;
+}
+
+async function grantPass(session: Stripe.Checkout.Session) {
+  const userId = session.metadata?.userId ?? session.client_reference_id ?? undefined;
+  if (!userId) return;
+  const months = Number(session.metadata?.months ?? "3") || 3;
+  // A second pass bought before the first ends extends it rather than overlapping.
+  const from = (await activePassEnd(userId)) ?? new Date();
+  const end = new Date(from);
+  end.setMonth(end.getMonth() + months);
+
+  await prisma.subscription.upsert({
+    where: { stripeSubscriptionId: `pass_${session.id}` },
+    create: {
+      userId,
+      stripeSubscriptionId: `pass_${session.id}`,
+      stripePriceId: "",
+      plan: session.metadata?.plan ?? "pro",
+      interval: "pass",
+      status: "active",
+      currentPeriodEnd: end,
+      cancelAtPeriodEnd: true,
+    },
+    update: {},
+  });
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return;
+  // Don't downgrade someone who also has a higher recurring plan.
+  const keepTier = user.subscriptionTier === "pro_plus" && user.subscriptionStatus === "active";
+  await prisma.user.update({
+    where: { id: userId },
+    data: keepTier
+      ? {}
+      : {
+          subscriptionTier: "pro",
+          subscriptionStatus: "active",
+          monthlyChecksLimit: checksLimitForPlan("pro"),
+          stripeCustomerId: (session.customer as string) ?? user.stripeCustomerId,
+        },
+  });
+
+  if (user.email) {
+    await sendSubscriptionEmail(user.email, {
+      name: user.name,
+      plan: "pro",
+      interval: "pass",
+      amountMinor: session.amount_total ?? 0,
+      currency: session.currency ?? "gbp",
+      invoiceUrl: null,
+      invoicePdfUrl: null,
+    }).catch((err) => console.error("Failed to send pass email:", err));
+  }
+}
+
+// Recurring plans billed in US$ or ₹ renew at the equivalent of the £ price on
+// the renewal date, so re-price the subscription when Stripe announces the
+// upcoming invoice.
+async function repriceForeignSubscription(invoice: Stripe.Invoice) {
+  if (!stripe) return;
+  const subId = (invoice as any).subscription ?? (invoice as any).parent?.subscription_details?.subscription;
+  if (typeof subId !== "string") return;
+  const sub = await stripe.subscriptions.retrieve(subId);
+  const currency = sub.metadata?.currency as "USD" | "INR" | undefined;
+  const gbpMinor = Number(sub.metadata?.gbpMinor);
+  if (!currency || currency === ("GBP" as any) || !gbpMinor) return;
+  const { getFxRates } = await import("@/lib/fx");
+  const { convertMinor } = await import("@/lib/pricing");
+  const fx = await getFxRates();
+  if (!fx.live) return; // keep the current amount rather than guess
+  const item = sub.items.data[0];
+  if (!item) return;
+  const amount = convertMinor(gbpMinor, currency, fx);
+  if (item.price.unit_amount === amount) return;
+  await stripe.subscriptions.update(sub.id, {
+    items: [
+      {
+        id: item.id,
+        price_data: {
+          currency: currency.toLowerCase(),
+          unit_amount: amount,
+          recurring: { interval: "month" },
+          product: typeof item.price.product === "string" ? item.price.product : item.price.product.id,
+        },
+      },
+    ],
+    proration_behavior: "none",
+    metadata: { ...sub.metadata, fxRate: String(fx[currency]), fxDate: fx.date },
+  });
+}
+
 async function markSubscriptionCanceled(subscription: Stripe.Subscription) {
   const user = await findUserByCustomerId(subscription.customer as string);
   if (!user) return;
@@ -68,6 +168,8 @@ async function markSubscriptionCanceled(subscription: Stripe.Subscription) {
   await prisma.subscription
     .update({ where: { stripeSubscriptionId: subscription.id }, data: { status: "canceled" } })
     .catch(() => {});
+
+  if (await activePassEnd(user.id)) return; // a paid pass keeps Pro until it ends
 
   await prisma.user.update({
     where: { id: user.id },
@@ -181,6 +283,10 @@ export async function POST(req: NextRequest) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+        if (session.mode === "payment" && session.metadata?.kind === "pass" && session.payment_status === "paid") {
+          await grantPass(session);
+          break;
+        }
         if (typeof session.subscription === "string") {
           const subscription = await stripe.subscriptions.retrieve(session.subscription, {
             expand: ["items.data.price"],
@@ -245,6 +351,11 @@ export async function POST(req: NextRequest) {
 
       case "customer.subscription.deleted": {
         await markSubscriptionCanceled(event.data.object as Stripe.Subscription);
+        break;
+      }
+
+      case "invoice.upcoming": {
+        await repriceForeignSubscription(event.data.object as Stripe.Invoice);
         break;
       }
 

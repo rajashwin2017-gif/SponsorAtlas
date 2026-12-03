@@ -5,23 +5,23 @@
 @layer base {
   :root {
     color-scheme: light;
-    /* SponsorAtlas — 60 / 30 / 10 palette: white (60%) · black (30%) · red (10%) */
+    /* The Sponsor Finder — white, ink #141414, warm sand neutrals, brand red #CD2C24 */
     --background: 0 0% 100%;          /* white — dominant 60% */
-    --foreground: 0 0% 6.67%;            /* near-black text — 30% */
-    --surface: 0 0% 98%;             /* #fafafa subtle sections */
+    --foreground: 0 0% 7.8%;             /* ink #141414 */
+    --surface: 30 25% 97%;           /* sand #FAF8F6 */
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 6.67%;
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 40%;
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
-    --primary: 356.5 95% 45.7%;            /* brand red #E30613 — accent 10% */
+    --card-foreground: 0 0% 7.8%;
+    --muted: 34 25% 94.5%;           /* #F4F1ED */
+    --muted-foreground: 0 0% 35%;      /* #5A5A5A */
+    --border: 34 13% 90%;            /* #E8E5E1 */
+    --input: 33 8% 76%;              /* #C9C4BE */
+    --primary: 2.8 70% 47.3%;            /* brand red #CD2C24 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 6.67%;            /* black — secondary 30% */
+    --secondary: 0 0% 7.8%;             /* ink */
     --secondary-foreground: 0 0% 100%;
-    --accent: 0 0% 96%;
-    --accent-foreground: 0 0% 6.67%;
-    --ring: 356.5 95% 45.7%;               /* red focus ring */
+    --accent: 34 25% 94.5%;
+    --accent-foreground: 0 0% 7.8%;
+    --ring: 2.8 70% 47.3%;               /* red focus ring */
     --radius: 0.75rem;
   }
 
@@ -31,14 +31,30 @@
 
   html {
     scroll-behavior: smooth;
-    background: #000; /* black canvas so body fade-in is a reverse dissolve from black */
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv11", "ss01";
-    text-rendering: optimizeLegibility;
-    animation: page-fade-in 1.2s ease-out both;
+    @apply bg-background text-foreground;
+    margin: 0;
+  }
+
+  /* ── Design pages ────────────────────────────────────────────────────────
+     Pages under .dc-root are rendered from the design boards with inline
+     styles that assume browser defaults, not Tailwind's preflight. Revert
+     preflight inside them (SVG is left alone so presentation attributes
+     keep working). Specificity stays at one class so any Tailwind utility
+     used on an island still wins. */
+  .dc-root :where(:not(svg, svg *, .tw-island, .tw-island *)) {
+    all: revert;
+  }
+  .dc-root a:where(:not(.tw-island, .tw-island *)) { color: #B3241D; }
+  .dc-root a:where(:not(.tw-island, .tw-island *)):hover { color: #8E1C17; }
+  .dc-root :where(input, select, button, textarea) { font: inherit; }
+  .dc-root summary { cursor: pointer; }
+  .dc-hdr-phone { display: none; }
+  @media (max-width: 1180px) {
+    .dc-hdr-desk { display: none; }
+    .dc-hdr-phone { display: block; }
   }
 
   @keyframes page-fade-in {
@@ -55,11 +71,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Premium display headings (Fraunces) — refined weight, optical sizing, tight tracking */
+  /* Display headings — Montserrat ExtraBold, tight tracking */
   .font-display {
-    font-optical-sizing: auto;
-    font-weight: 600;
-    letter-spacing: -0.005em;
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -149,7 +164,7 @@
 
   /* Accent glow for highlighted surfaces */
   .glow-accent {
-    box-shadow: 0 0 0 1px hsl(356.5 95% 45.7% / 0.2), 0 12px 40px -16px hsl(356.5 95% 45.7% / 0.35);
+    box-shadow: 0 0 0 1px hsl(2.8 70% 47.3% / 0.2), 0 12px 40px -16px hsl(2.8 70% 47.3% / 0.35);
   }
 
   /* ── Custom cursor: a small red plane that noses toward movement ── */

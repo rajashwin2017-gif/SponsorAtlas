@@ -17,24 +17,32 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
         heading: ["var(--font-inter)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-inter)", "Georgia", "serif"],
+        display: ["var(--font-display)", "var(--font-inter)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       colors: {
-        // Brand red (#E30613) as the 600 shade, with a full scale derived around
-        // it — every `red-*` utility across the app inherits the brand colour
-        // from here instead of Tailwind's stock red.
+        // Brand red (#CD2C24) as the 600 shade — every `red-*` utility across
+        // the app inherits the brand colour from here instead of Tailwind's red.
         red: {
-          50: "#FED9DB",
-          100: "#FEC9CC",
-          200: "#FDB2B6",
-          300: "#FC8C93",
-          400: "#FB555F",
-          500: "#F9212E",
-          600: "#E30613",
-          700: "#B7050F",
-          800: "#97040D",
-          900: "#80030B",
+          50: "#FDF2F1",
+          100: "#FBE3E1",
+          200: "#F7C6C2",
+          300: "#F09C95",
+          400: "#E5655C",
+          500: "#D93D34",
+          600: "#CD2C24",
+          700: "#B3241D",
+          800: "#8E1C17",
+          900: "#6E1612",
+        },
+        ink: "#141414",
+        sand: {
+          50: "#FAF8F6",
+          100: "#F5F2EE",
+          200: "#F4F1ED",
+          300: "#E8E5E1",
+          400: "#DDD8D2",
+          500: "#C9C4BE",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

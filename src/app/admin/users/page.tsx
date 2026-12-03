@@ -5,6 +5,7 @@ import { Search, ShieldCheck, ShieldOff, Ban, CheckCircle2, Trash2 } from "lucid
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BackToModules } from "@/components/admin/back-to-modules";
 
 interface AdminUser {
   id: string;
@@ -64,8 +65,10 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
+      <BackToModules />
+
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Users</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight">User Management</h1>
         <p className="mt-1 text-sm text-muted-foreground">{total} registered users</p>
       </div>
 
